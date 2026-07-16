@@ -16,6 +16,15 @@ The server (FastAPI) is the sole source of randomness; the browser
 with the winning face oriented toward the viewer and highlighted in blue,
 matching the result badge.
 
+## Quick start
+
+```bash
+./runner.sh
+```
+
+Runs setup (see below) and starts the server in one step. Open
+http://localhost:8010 in a browser, pick a side count, and click Roll.
+
 ## Setup
 
 ```bash

@@ -3,8 +3,38 @@
 <head>
   <meta charset="UTF-8">
   <title>Dice Roller</title>
+  <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-  <p>Dice Roller — coming soon.</p>
+  <main>
+    <h1>Dice Roller</h1>
+    <div class="controls">
+      <label for="sides">Sides:</label>
+      <select id="sides">
+        <option value="4">d4</option>
+        <option value="5">d5</option>
+        <option value="6" selected>d6</option>
+        <option value="7">d7</option>
+        <option value="8">d8</option>
+        <option value="9">d9</option>
+        <option value="10">d10</option>
+        <option value="11">d11</option>
+        <option value="12">d12</option>
+      </select>
+      <button id="roll-button">Roll</button>
+    </div>
+    <div id="canvas-container"></div>
+    <div id="result-badge" class="hidden"></div>
+    <div id="error-message" class="hidden"></div>
+  </main>
+
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://unpkg.com/three@0.160.0/build/three.module.js"
+    }
+  }
+  </script>
+  <script type="module" src="/app.js"></script>
 </body>
 </html>

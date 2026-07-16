@@ -1,0 +1,10 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(cd \"/Users/m1pro/Documents/MSF/rolling dice\" && mkdir -p static/sounds tests scripts && ls -la)"
+    ],
+    "additionalDirectories": [
+      "/Users/m1pro/Documents/MSF/rolling dice/static"
+    ]
+  }
+}

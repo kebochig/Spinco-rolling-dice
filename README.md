@@ -19,11 +19,11 @@ matching the result badge.
 ## Setup
 
 ```bash
-python3 -m venv venv
-source venv/bin/activate
-pip install -r requirements.txt
-python scripts/generate_sounds.py   # generates static/sounds/{roll,land}.wav
+./setup.sh
 ```
+
+Creates the venv, installs dependencies, and generates the sound effects
+(`static/sounds/{roll,land}.wav`). Safe to re-run any time.
 
 ## Run
 

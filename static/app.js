@@ -11,7 +11,7 @@ const BASE_COLOR = 0xe94560;
 const HIGHLIGHT_COLOR = 0x3b82f6;
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x1a1a2e);
+scene.background = new THREE.Color(0xffffff);
 
 const camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.1, 100);
 camera.position.set(0, 1.5, 4);

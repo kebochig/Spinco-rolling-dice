@@ -1,4 +1,4 @@
-# Dice Roller
+# SPINCO Stand-up Dice Roller
 
 A local web app for rolling dice from d4 to d12, with a real 3D shape per
 die and a tumble animation on each roll.
@@ -12,8 +12,9 @@ die and a tumble animation on each roll.
 - **d12** — dodecahedron
 
 The server (FastAPI) is the sole source of randomness; the browser
-(Three.js) only renders and animates. The result badge, not the die's
-final resting orientation, is the authoritative outcome.
+(Three.js) only renders and animates. After the tumble, the die settles
+with the winning face oriented toward the viewer and highlighted in blue,
+matching the result badge.
 
 ## Setup
 

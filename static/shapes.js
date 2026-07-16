@@ -115,11 +115,12 @@ function computeFaceGroups(geometry) {
     };
     const key = `${round(normal.x)},${round(normal.y)},${round(normal.z)}`;
     if (!groups.has(key)) {
-      groups.set(key, { normal: normal.clone(), centerSum: center.clone(), count: 1 });
+      groups.set(key, { normal: normal.clone(), centerSum: center.clone(), count: 1, triangleStarts: [i] });
     } else {
       const g = groups.get(key);
       g.centerSum.add(center);
       g.count += 1;
+      g.triangleStarts.push(i);
     }
   }
 
@@ -127,7 +128,40 @@ function computeFaceGroups(geometry) {
     normal: g.normal,
     center: g.centerSum.clone().divideScalar(g.count),
     number: index + 1,
+    triangleStarts: g.triangleStarts,
   }));
 }
 
-export { MIN_SIDES, MAX_SIDES, getBaseGeometry, computeFaceGroups };
+// Rebuilds the geometry's vertex-color attribute from scratch: every face
+// gets defaultColorHex, except faces whose number is a key in
+// colorsByNumber (a Map<number, hex>), which get that override instead.
+// Rebuilding fully (rather than patching) means "clear the highlight" is
+// just calling this with an empty map, with no separate reset path to keep
+// in sync.
+function paintFaces(geometry, faceGroups, colorsByNumber, defaultColorHex) {
+  const vertexCount = geometry.attributes.position.count;
+  const colors = new Float32Array(vertexCount * 3);
+  const defaultColor = new THREE.Color(defaultColorHex);
+  for (let v = 0; v < vertexCount; v++) {
+    colors[v * 3] = defaultColor.r;
+    colors[v * 3 + 1] = defaultColor.g;
+    colors[v * 3 + 2] = defaultColor.b;
+  }
+
+  faceGroups.forEach((face) => {
+    const overrideHex = colorsByNumber.get(face.number);
+    if (overrideHex === undefined) return;
+    const color = new THREE.Color(overrideHex);
+    face.triangleStarts.forEach((start) => {
+      for (let v = start; v < start + 3; v++) {
+        colors[v * 3] = color.r;
+        colors[v * 3 + 1] = color.g;
+        colors[v * 3 + 2] = color.b;
+      }
+    });
+  });
+
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+}
+
+export { MIN_SIDES, MAX_SIDES, getBaseGeometry, computeFaceGroups, paintFaces };

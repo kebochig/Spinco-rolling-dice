@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { getBaseGeometry, computeFaceGroups } from './shapes.js';
+import { getBaseGeometry, computeFaceGroups, paintFaces } from './shapes.js';
 
 const container = document.getElementById('canvas-container');
 const sidesSelect = document.getElementById('sides');
@@ -7,12 +7,20 @@ const rollButton = document.getElementById('roll-button');
 const resultBadge = document.getElementById('result-badge');
 const errorMessage = document.getElementById('error-message');
 
+const BASE_COLOR = 0xe94560;
+const HIGHLIGHT_COLOR = 0x3b82f6;
+
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x1a1a2e);
 
 const camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.1, 100);
 camera.position.set(0, 1.5, 4);
 camera.lookAt(0, 0, 0);
+
+// The direction (in world space) a face's normal must point to face the
+// viewer. Used to compute the die's final resting orientation once we know
+// which face won.
+const CAMERA_DIRECTION = camera.position.clone().normalize();
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setSize(container.clientWidth, container.clientHeight);
@@ -28,7 +36,12 @@ rollSound.loop = true;
 const landSound = new Audio('/sounds/land.wav');
 
 let dieMesh = null;
+let currentFaceGroups = [];
 let isRolling = false;
+// True once a result is showing and the die has settled on it - suppresses
+// the idle ambient spin so the winning face stays put instead of drifting
+// out of view right after landing.
+let showingResult = false;
 
 function makeNumberSprite(number) {
   const canvas = document.createElement('canvas');
@@ -49,11 +62,13 @@ function makeNumberSprite(number) {
 
 function buildDie(sides) {
   const geometry = getBaseGeometry(sides);
-  const material = new THREE.MeshStandardMaterial({ color: 0xe94560, side: THREE.DoubleSide });
+  currentFaceGroups = computeFaceGroups(geometry);
+  paintFaces(geometry, currentFaceGroups, new Map(), BASE_COLOR);
+
+  const material = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide });
   const mesh = new THREE.Mesh(geometry, material);
 
-  const faceGroups = computeFaceGroups(geometry);
-  faceGroups.forEach((face) => {
+  currentFaceGroups.forEach((face) => {
     const sprite = makeNumberSprite(face.number);
     const labelPosition = face.center.clone().add(face.normal.clone().multiplyScalar(0.15));
     sprite.position.copy(labelPosition);
@@ -71,11 +86,14 @@ function setDie(sides) {
   }
   dieMesh = buildDie(sides);
   scene.add(dieMesh);
+  showingResult = false;
+  resultBadge.classList.add('hidden');
+  errorMessage.classList.add('hidden');
 }
 
 function animate() {
   requestAnimationFrame(animate);
-  if (!isRolling && dieMesh) {
+  if (!isRolling && !showingResult && dieMesh) {
     dieMesh.rotation.y += 0.003;
   }
   renderer.render(scene, camera);
@@ -93,6 +111,9 @@ async function requestRoll(sides) {
   return response.json();
 }
 
+// Fast, energetic spin - the visual flourish while the result is in flight.
+// Speed eases toward zero so the handoff into the slow settle phase doesn't
+// snap.
 function tumble(durationMs) {
   return new Promise((resolve) => {
     const start = performance.now();
@@ -113,32 +134,69 @@ function tumble(durationMs) {
   });
 }
 
+// Slowly, smoothly rotates from the die's current orientation to the exact
+// orientation where targetNormal (a face normal in the die's local space)
+// points at the camera - this is what makes the winning face come to rest
+// facing the viewer instead of stopping at an arbitrary tumble angle.
+function settle(targetNormal, durationMs) {
+  return new Promise((resolve) => {
+    const startQuaternion = dieMesh.quaternion.clone();
+    const targetQuaternion = new THREE.Quaternion().setFromUnitVectors(
+      targetNormal.clone().normalize(),
+      CAMERA_DIRECTION
+    );
+    const start = performance.now();
+    const step = () => {
+      const elapsed = performance.now() - start;
+      const t = Math.min(elapsed / durationMs, 1);
+      const eased = 1 - (1 - t) ** 3; // ease-out cubic: fast start, slow finish
+      dieMesh.quaternion.slerpQuaternions(startQuaternion, targetQuaternion, eased);
+      if (t < 1) {
+        requestAnimationFrame(step);
+      } else {
+        resolve();
+      }
+    };
+    step();
+  });
+}
+
 async function handleRoll() {
   if (isRolling) return;
   isRolling = true;
+  showingResult = false;
   rollButton.disabled = true;
   resultBadge.classList.add('hidden');
   errorMessage.classList.add('hidden');
+  paintFaces(dieMesh.geometry, currentFaceGroups, new Map(), BASE_COLOR);
 
   const sides = Number(sidesSelect.value);
   rollSound.currentTime = 0;
   rollSound.play().catch(() => {});
 
-  const tumblePromise = tumble(1600);
+  const tumblePromise = tumble(1000);
   const rollPromise = requestRoll(sides).catch((error) => ({ error }));
 
   const [, rollOutcome] = await Promise.all([tumblePromise, rollPromise]);
 
-  rollSound.pause();
-  isRolling = false;
-  rollButton.disabled = false;
-
   if (rollOutcome && rollOutcome.error) {
+    rollSound.pause();
+    isRolling = false;
+    rollButton.disabled = false;
     errorMessage.textContent = "Couldn't roll — try again";
     errorMessage.classList.remove('hidden');
     return;
   }
 
+  const targetFace = currentFaceGroups.find((face) => face.number === rollOutcome.result);
+  await settle(targetFace.normal, 1400);
+
+  rollSound.pause();
+  isRolling = false;
+  rollButton.disabled = false;
+  showingResult = true;
+
+  paintFaces(dieMesh.geometry, currentFaceGroups, new Map([[targetFace.number, HIGHLIGHT_COLOR]]), BASE_COLOR);
   landSound.currentTime = 0;
   landSound.play().catch(() => {});
   resultBadge.textContent = `Result: ${rollOutcome.result}`;

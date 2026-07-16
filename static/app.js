@@ -111,49 +111,46 @@ async function requestRoll(sides) {
   return response.json();
 }
 
-// Fast, energetic spin - the visual flourish while the result is in flight.
-// Speed eases toward zero so the handoff into the slow settle phase doesn't
-// snap.
-function tumble(durationMs) {
-  return new Promise((resolve) => {
-    const start = performance.now();
-    const spin = () => {
-      const elapsed = performance.now() - start;
-      const progress = Math.min(elapsed / durationMs, 1);
-      const easedSpeed = 0.35 * (1 - progress);
-      dieMesh.rotation.x += easedSpeed;
-      dieMesh.rotation.y += easedSpeed * 1.3;
-      dieMesh.rotation.z += easedSpeed * 0.7;
-      if (progress < 1) {
-        requestAnimationFrame(spin);
-      } else {
-        resolve();
-      }
-    };
-    spin();
-  });
-}
-
-// Slowly, smoothly rotates from the die's current orientation to the exact
-// orientation where targetNormal (a face normal in the die's local space)
-// points at the camera - this is what makes the winning face come to rest
-// facing the viewer instead of stopping at an arbitrary tumble angle.
-function settle(targetNormal, durationMs) {
+// Spins from the die's current orientation to the exact orientation where
+// targetNormal (a face normal in local space) points at the camera, adding
+// a few extra full turns around the way there so it reads as a roll rather
+// than a snap. Speed is highest at the start and eases toward zero
+// continuously across the whole duration (a single curve, not two blended
+// phases), so there's no jump in speed partway through - it just gradually
+// slows to a stop exactly on the winning face.
+function spinToFace(targetNormal, durationMs, extraSpins = 2 + Math.floor(Math.random() * 3)) {
   return new Promise((resolve) => {
     const startQuaternion = dieMesh.quaternion.clone();
     const targetQuaternion = new THREE.Quaternion().setFromUnitVectors(
       targetNormal.clone().normalize(),
       CAMERA_DIRECTION
     );
+
+    // deltaQuaternion is the single world-space rotation that takes
+    // startQuaternion to targetQuaternion; its axis/angle (angle in [0, pi])
+    // is what we spin around, just with extra full turns added to the angle.
+    const deltaQuaternion = targetQuaternion.clone().multiply(startQuaternion.clone().invert());
+    const w = Math.min(1, Math.max(-1, deltaQuaternion.w));
+    const angle = 2 * Math.acos(w);
+    const sinHalfAngle = Math.sqrt(1 - w * w);
+    const axis =
+      sinHalfAngle < 1e-6
+        ? new THREE.Vector3(0, 1, 0)
+        : new THREE.Vector3(deltaQuaternion.x, deltaQuaternion.y, deltaQuaternion.z).divideScalar(sinHalfAngle);
+    const totalAngle = angle + extraSpins * Math.PI * 2;
+
+    const spinDelta = new THREE.Quaternion();
     const start = performance.now();
     const step = () => {
       const elapsed = performance.now() - start;
       const t = Math.min(elapsed / durationMs, 1);
-      const eased = 1 - (1 - t) ** 3; // ease-out cubic: fast start, slow finish
-      dieMesh.quaternion.slerpQuaternions(startQuaternion, targetQuaternion, eased);
+      const eased = 1 - (1 - t) ** 3; // ease-out cubic: high speed early, gradually slows to 0
+      spinDelta.setFromAxisAngle(axis, totalAngle * eased);
+      dieMesh.quaternion.multiplyQuaternions(spinDelta, startQuaternion);
       if (t < 1) {
         requestAnimationFrame(step);
       } else {
+        dieMesh.quaternion.copy(targetQuaternion); // exact final pose, no float drift
         resolve();
       }
     };
@@ -174,12 +171,9 @@ async function handleRoll() {
   rollSound.currentTime = 0;
   rollSound.play().catch(() => {});
 
-  const tumblePromise = tumble(1000);
-  const rollPromise = requestRoll(sides).catch((error) => ({ error }));
+  const rollOutcome = await requestRoll(sides).catch((error) => ({ error }));
 
-  const [, rollOutcome] = await Promise.all([tumblePromise, rollPromise]);
-
-  if (rollOutcome && rollOutcome.error) {
+  if (rollOutcome.error) {
     rollSound.pause();
     isRolling = false;
     rollButton.disabled = false;
@@ -189,7 +183,7 @@ async function handleRoll() {
   }
 
   const targetFace = currentFaceGroups.find((face) => face.number === rollOutcome.result);
-  await settle(targetFace.normal, 1400);
+  await spinToFace(targetFace.normal, 3000);
 
   rollSound.pause();
   isRolling = false;

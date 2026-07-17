@@ -25,6 +25,19 @@ matching the result badge.
 Runs setup (see below) and starts the server in one step. Open
 http://localhost:8010 in a browser, pick a side count, and click Roll.
 
+## Streamlit entry point
+
+```bash
+streamlit run streamlit_app.py
+```
+
+`streamlit_app.py` generates the sound effects, launches the existing
+FastAPI/uvicorn server as a background process, and embeds the dice roller
+(unchanged - same 3D dice, animation, and sound) in an iframe. This is the
+entry point for platforms like Streamlit Community Cloud, which auto-installs
+`requirements.txt` and runs whatever file you point it at - no separate build
+step needed, unlike Render.
+
 ## Setup
 
 ```bash

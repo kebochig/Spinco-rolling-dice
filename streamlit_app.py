@@ -38,7 +38,7 @@ def start_backend():
     return process
 
 
-start_backend()
-
 st.set_page_config(page_title="SPINCO Stand-up Dice Roller", layout="centered")
+
+start_backend()
 components.iframe(BACKEND_URL, height=950, scrolling=True)

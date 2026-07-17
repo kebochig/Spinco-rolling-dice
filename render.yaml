@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: spinco-dice-roller
+    env: python
+    plan: free
+    buildCommand: pip install -r requirements.txt && python scripts/generate_sounds.py
+    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.3

@@ -49,3 +49,11 @@ Open http://localhost:8010 in a browser, pick a side count, and click Roll.
 source venv/bin/activate
 python -m pytest tests/ -v
 ```
+
+## Deploy
+
+`render.yaml` is a [Render](https://render.com) Blueprint - connect this repo
+on Render and it picks up the build command (install deps, generate sound
+effects) and start command (`uvicorn` bound to Render's assigned `$PORT`)
+automatically. `setup.sh`/`runner.sh` are for local development only; Render
+doesn't use them.

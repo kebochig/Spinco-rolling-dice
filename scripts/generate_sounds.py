@@ -17,14 +17,34 @@ def _write_wav(path: Path, samples: list[float]) -> None:
         wav_file.writeframes(frames)
 
 
-def _generate_roll_sound(duration_seconds: float = 0.6) -> list[float]:
+def _generate_roll_sound(
+    duration_seconds: float = 3.0,
+    start_interval: float = 0.035,
+    end_interval: float = 0.22,
+    hit_duration: float = 0.05,
+    decay_rate: float = 90.0,
+) -> list[float]:
+    """A drumroll: percussive noise hits spaced close together at first,
+    spreading out over the clip - matches the dice animation, which spins
+    fast and eases out to a stop over the same 3 seconds."""
     total_samples = int(SAMPLE_RATE * duration_seconds)
-    samples = []
-    for i in range(total_samples):
-        t = i / SAMPLE_RATE
-        envelope = 0.5 + 0.5 * math.sin(2 * math.pi * 12 * t)
-        noise = random.uniform(-1, 1)
-        samples.append(noise * envelope * 0.5)
+    samples = [0.0] * total_samples
+    hit_length_samples = int(hit_duration * SAMPLE_RATE)
+
+    t = 0.0
+    while t < duration_seconds:
+        hit_start_sample = int(t * SAMPLE_RATE)
+        for i in range(hit_length_samples):
+            idx = hit_start_sample + i
+            if idx >= total_samples:
+                break
+            local_t = i / SAMPLE_RATE
+            decay = math.exp(-decay_rate * local_t)
+            noise = random.uniform(-1, 1)
+            samples[idx] += noise * decay
+        progress = t / duration_seconds
+        interval = start_interval + (end_interval - start_interval) * progress**2
+        t += interval
     return samples
 
 

@@ -49,6 +49,17 @@ button:disabled {
   cursor: not-allowed;
 }
 
+#sound-toggle {
+  background: #eeeeee;
+  color: #1a1a2e;
+  padding: 0.4rem 0.6rem;
+  line-height: 1;
+}
+
+#sound-toggle[aria-pressed="true"] {
+  background: #d0d0d0;
+}
+
 #canvas-container {
   width: 480px;
   height: 480px;

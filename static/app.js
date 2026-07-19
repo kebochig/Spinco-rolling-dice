@@ -4,6 +4,7 @@ import { getBaseGeometry, computeFaceGroups, paintFaces } from './shapes.js';
 const container = document.getElementById('canvas-container');
 const sidesSelect = document.getElementById('sides');
 const rollButton = document.getElementById('roll-button');
+const soundToggle = document.getElementById('sound-toggle');
 const resultBadge = document.getElementById('result-badge');
 const errorMessage = document.getElementById('error-message');
 
@@ -31,9 +32,28 @@ const directionalLight = new THREE.DirectionalLight(0xffffff, 0.8);
 directionalLight.position.set(3, 5, 2);
 scene.add(directionalLight);
 
-const rollSound = new Audio('/sounds/roll.wav');
-rollSound.loop = true;
+const rollSound = new Audio('/sounds/roll.wav'); // a 3s drumroll matching the spin's duration/deceleration
 const landSound = new Audio('/sounds/land.wav');
+let soundEnabled = true;
+
+function playSound(audio) {
+  if (!soundEnabled) return;
+  audio.currentTime = 0;
+  audio.play().catch(() => {});
+}
+
+function setSoundEnabled(enabled) {
+  soundEnabled = enabled;
+  soundToggle.textContent = enabled ? '🔊' : '🔇';
+  soundToggle.setAttribute('aria-pressed', String(!enabled));
+  soundToggle.title = enabled ? 'Mute sound' : 'Unmute sound';
+  if (!enabled) {
+    rollSound.pause();
+    landSound.pause();
+  } else if (isRolling) {
+    playSound(rollSound);
+  }
+}
 
 let dieMesh = null;
 let currentFaceGroups = [];
@@ -168,13 +188,9 @@ async function handleRoll() {
   paintFaces(dieMesh.geometry, currentFaceGroups, new Map(), BASE_COLOR);
 
   const sides = Number(sidesSelect.value);
-  rollSound.currentTime = 0;
-  rollSound.play().catch(() => {});
-
   const rollOutcome = await requestRoll(sides).catch((error) => ({ error }));
 
   if (rollOutcome.error) {
-    rollSound.pause();
     isRolling = false;
     rollButton.disabled = false;
     errorMessage.textContent = "Couldn't roll — try again";
@@ -183,6 +199,7 @@ async function handleRoll() {
   }
 
   const targetFace = currentFaceGroups.find((face) => face.number === rollOutcome.result);
+  playSound(rollSound); // starts exactly as the spin begins, so the drumroll's deceleration lines up with the die's
   await spinToFace(targetFace.normal, 3000);
 
   rollSound.pause();
@@ -191,14 +208,14 @@ async function handleRoll() {
   showingResult = true;
 
   paintFaces(dieMesh.geometry, currentFaceGroups, new Map([[targetFace.number, HIGHLIGHT_COLOR]]), BASE_COLOR);
-  landSound.currentTime = 0;
-  landSound.play().catch(() => {});
+  playSound(landSound);
   resultBadge.textContent = `Result: ${rollOutcome.result}`;
   resultBadge.classList.remove('hidden');
 }
 
 sidesSelect.addEventListener('change', () => setDie(Number(sidesSelect.value)));
 rollButton.addEventListener('click', handleRoll);
+soundToggle.addEventListener('click', () => setSoundEnabled(!soundEnabled));
 
 setDie(Number(sidesSelect.value));
 animate();
